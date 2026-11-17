@@ -214,3 +214,23 @@ For deployment issues, check:
 - Environment variables are set correctly
 - Backend URL is accessible
 - CORS settings include your frontend domain
+
+---
+
+## Subject folders and videos
+
+This Express service does not implement videos (see the commented TODO in `src/routes/index.js`).
+Course videos and their **subject folders** are managed by the Next.js frontend service, which uses
+Prisma against the same MongoDB database:
+
+- `subject` collection — one document per folder: `name`, `description`, `orderIndex`, `courseId`.
+- `video.subjectId` — links a video to its folder; missing/null means legacy/uncategorized.
+
+Frontend endpoints that own this feature:
+
+- `GET/POST /api/admin/subjects`
+- `PATCH/DELETE /api/admin/subjects/[id]`
+- `GET /api/courses/[slug]/videos?subjectId=...`
+
+Do not add a second video implementation here unless this service becomes the video owner;
+otherwise the two services would write conflicting data.
