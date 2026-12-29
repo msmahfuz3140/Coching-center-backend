@@ -8,7 +8,10 @@ const authMiddleware = (req, res, next) => {
             return res.status(401).json({ message: 'No token provided' });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({ message: 'Server auth is not configured' });
+        }
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         req.user = decoded;
         next();
     } catch (error) {
@@ -17,7 +20,7 @@ const authMiddleware = (req, res, next) => {
 };
 
 const adminMiddleware = (req, res, next) => {
-    if (req.user?.role !== 'ADMIN') {
+    if (req.user?.role !== 'ADMIN' && req.user?.role !== 'superadmin') {
         return res.status(403).json({ message: 'Admin access required' });
     }
     next();

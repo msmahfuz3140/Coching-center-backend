@@ -6,15 +6,15 @@ const Course = require('../models/Course');
 // @access  Public
 exports.getNotices = async (req, res) => {
     try {
-        const { courseId } = req.query;
-        let query = {};
-        if (courseId) query.courseId = courseId;
+        // Public endpoint: general notices only. Course-specific notices are
+        // for enrolled students via the authenticated frontend API.
+        let query = { $or: [{ courseId: null }, { courseId: { $exists: false } }] };
 
         const notices = await Notice.find(query)
             .populate('courseId', 'title slug')
             .populate('createdBy', 'name')
             .sort({ createdAt: -1 })
-            .limit(20);
+            .limit(20).lean();
 
         res.json(notices);
     } catch (error) {

@@ -20,9 +20,8 @@ exports.uploadThumbnail = async (req, res) => {
         // Upload to Cloudinary
         const result = await cloudinary.uploader.upload(req.file.path, {
             folder: 'course-thumbnails',
-            width: 800,
-            height: 450,
-            crop: 'fill',
+            format: 'webp',
+            transformation: [{ width: 800, height: 450, crop: 'fill' }, { quality: 'auto:good', fetch_format: 'webp' }],
         });
 
         // Delete local file
@@ -56,9 +55,12 @@ exports.uploadProfile = async (req, res) => {
         // Upload to Cloudinary
         const result = await cloudinary.uploader.upload(req.file.path, {
             folder: 'profile-images',
-            width: 400,
-            height: 400,
-            crop: 'fill',
+            // Deterministic id + overwrite: no orphaned copies on replace.
+            public_id: `profile_${req.user.id}`,
+            overwrite: true,
+            invalidate: true,
+            format: 'webp',
+            transformation: [{ width: 300, height: 300, crop: 'fill', gravity: 'face' }, { quality: 'auto:good', fetch_format: 'webp' }],
         });
 
         // Delete local file

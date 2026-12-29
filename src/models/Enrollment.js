@@ -13,7 +13,7 @@ const enrollmentSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['PENDING', 'APPROVED', 'REJECTED'],
+        enum: ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'],
         default: 'PENDING',
     },
     requestMessage: {
@@ -28,6 +28,8 @@ const enrollmentSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     },
+    reviewedBy: { type: String, default: null },
+    reviewedAt: { type: Date, default: null },
     progress: {
         type: Number,
         default: 0,
@@ -38,5 +40,8 @@ const enrollmentSchema = new mongoose.Schema({
 
 // Prevent duplicate enrollments
 enrollmentSchema.index({ userId: 1, courseId: 1 }, { unique: true });
+enrollmentSchema.index({ userId: 1, status: 1 });
+enrollmentSchema.index({ courseId: 1, status: 1 });
+enrollmentSchema.index({ status: 1, enrolledAt: -1 });
 
 module.exports = mongoose.model('Enrollment', enrollmentSchema);

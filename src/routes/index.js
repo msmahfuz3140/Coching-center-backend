@@ -97,7 +97,7 @@ router.get('/admin/notices', authMiddleware, adminMiddleware, noticeController.g
 // router.delete('/admin/videos/:id', authMiddleware, adminMiddleware, courseController.deleteVideo);
 
 // Upload routes
-router.post('/upload/thumbnail', upload.single('file'), uploadController.uploadThumbnail);
-router.post('/upload/profile', upload.single('file'), uploadController.uploadProfile);
+router.post('/upload/thumbnail', authMiddleware, adminMiddleware, upload.single('file'), uploadController.uploadThumbnail);
+router.post('/upload/profile', authMiddleware, upload.single('file'), uploadController.uploadProfile);
 
 module.exports = router;

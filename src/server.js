@@ -67,12 +67,40 @@ app.use(cors({
         ) {
             return callback(null, true);
         }
-        return callback(null, true);
+        return callback(null, false);
     },
     credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+});
+
+// Best-effort per-instance rate limit (serverless instances don't share
+// memory, but this still brakes burst abuse on a warm instance).
+const rateBuckets = new Map();
+app.use('/api', (req, res, next) => {
+    const ip = (req.headers['x-forwarded-for'] || req.ip || 'unknown').toString().split(',')[0].trim();
+    const isUpload = req.path.startsWith('/upload');
+    const limit = isUpload ? 30 : 300;
+    const key = `${isUpload ? 'upload' : 'api'}:${ip}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+        rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
+        return next();
+    }
+    if (bucket.count >= limit) {
+        return res.status(429).json({ message: 'Too many requests. Please try again later.' });
+    }
+    bucket.count += 1;
+    next();
+});
 
 // Connect to MongoDB
 connectDB();
@@ -102,7 +130,7 @@ app.use('/api', apiRoutes);
 // Error handling
 app.use((err, req, res, next) => {
     console.error(err);
-    res.status(500).json({ message: 'Internal server error', error: err.message });
+    res.status(err.status || 500).json({ message: err.status ? err.message : 'Internal server error' });
 });
 
 // 404 handling

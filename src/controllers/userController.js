@@ -20,15 +20,16 @@ exports.getMe = async (req, res) => {
 // @access  Private
 exports.updateMe = async (req, res) => {
     try {
-        const { name, email, image } = req.body;
+        const { name, image } = req.body || {};
         const user = await User.findById(req.user.id);
+        if (!user) return res.status(404).json({ error: 'User not found' });
 
-        if (name) user.name = name;
-        if (email) user.email = email;
-        if (image !== undefined) user.image = image;
+        // Email/role/blocked status are not self-service editable (IDOR /
+        // privilege-escalation guard); only name and image are.
+        if (typeof name === 'string' && name.trim()) user.name = name.trim().slice(0, 120);
+        if (image !== undefined) user.image = typeof image === 'string' ? image.slice(0, 2048) : null;
 
         await user.save();
-        await user.populate('role');
 
         res.json({
             message: 'Profile updated successfully',
@@ -49,11 +50,14 @@ exports.getAllUsers = async (req, res) => {
         let query = { email: { $ne: 'asif@gmail.com' } };
         if (role) query.role = role;
 
-        const users = await User.find(query)
-            .select('-password')
-            .sort({ createdAt: -1 });
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(500, Math.max(1, parseInt(req.query.limit) || 200));
+        const [users, total] = await Promise.all([
+            User.find(query).select('-password').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+            User.countDocuments(query),
+        ]);
 
-        res.json({ success: true, users });
+        res.json({ success: true, users, total, page, limit });
     } catch (error) {
         console.error('Get all users error:', error);
         res.status(500).json({ error: 'Failed to fetch users' });
@@ -72,11 +76,18 @@ exports.updateUser = async (req, res) => {
             return res.status(404).json({ error: 'User not found' });
         }
 
-        if (role) user.role = role;
-        if (isBlocked !== undefined) user.isBlocked = isBlocked;
+        if (String(userId) === String(req.user.id) && (isBlocked === true || (role && role !== req.user.role))) {
+            return res.status(400).json({ error: 'You cannot block or demote your own account' });
+        }
+        if (role) {
+            if (!['ADMIN', 'STUDENT', 'superadmin'].includes(role)) {
+                return res.status(400).json({ error: 'Invalid role' });
+            }
+            user.role = role;
+        }
+        if (isBlocked !== undefined) user.isBlocked = Boolean(isBlocked);
 
         await user.save();
-        await user.populate('role');
 
         res.json({
             message: 'User updated successfully',

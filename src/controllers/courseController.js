@@ -31,7 +31,7 @@ const createCourse = async (req, res) => {
         await course.save();
         res.status(201).json({ success: true, course });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -62,7 +62,7 @@ const updateCourse = async (req, res) => {
 
         res.json({ success: true, course });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -82,7 +82,7 @@ const deleteCourse = async (req, res) => {
 
         res.json({ success: true, message: 'Course deleted' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -96,10 +96,10 @@ const getAllCourses = async (req, res) => {
             filter.category = category;
         }
 
-        const courses = await Course.find(filter).select('-syllabus -youtubePlaylistId');
+        const courses = await Course.find(filter).select('-syllabus -youtubePlaylistId -youtubeVideoId').limit(100).lean();
         res.json({ success: true, courses });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -119,7 +119,7 @@ const getAllCoursesAdmin = async (req, res) => {
 
         res.json({ success: true, courses });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -144,9 +144,15 @@ const getCourseBySlug = async (req, res) => {
             hasAccess = !!access;
         }
 
-        res.json({ success: true, course, hasAccess });
+        // Strip paid video identifiers unless the student actually has access.
+        const safeCourse = course.toObject();
+        if (!hasAccess) {
+            delete safeCourse.youtubeVideoId;
+            delete safeCourse.youtubePlaylistId;
+        }
+        res.json({ success: true, course: safeCourse, hasAccess });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -193,7 +199,7 @@ const requestCourseAccess = async (req, res) => {
         await request.save();
         res.status(201).json({ success: true, message: 'Request sent', request });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -206,7 +212,7 @@ const getPendingRequests = async (req, res) => {
 
         res.json({ success: true, requests });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -243,7 +249,7 @@ const approveCourseAccess = async (req, res) => {
 
         res.json({ success: true, message: 'Access approved', access });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -262,7 +268,7 @@ const updateAccess = async (req, res) => {
         await access.save();
         res.json({ success: true, access });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -280,7 +286,7 @@ const blockAccess = async (req, res) => {
 
         res.json({ success: true, access });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -290,7 +296,7 @@ const getAccessRecords = async (req, res) => {
         const accesses = await CourseAccess.find().populate('courseId', 'title slug').sort({ createdAt: -1 });
         res.json({ success: true, accesses });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -302,7 +308,7 @@ const deleteAccess = async (req, res) => {
         if (!access) return res.status(404).json({ message: 'Access record not found' });
         res.json({ success: true, message: 'Access deleted' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 
@@ -325,7 +331,7 @@ const rejectCourseAccess = async (req, res) => {
 
         res.json({ success: true, message: 'Request rejected' });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Internal server error' });
     }
 };
 

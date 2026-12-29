@@ -6,11 +6,11 @@ const Notification = require('../models/Notification');
 exports.getNotifications = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { limit = 10 } = req.query;
+        const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 10));
 
         const notifications = await Notification.find({ userId })
             .sort({ createdAt: -1 })
-            .limit(parseInt(limit));
+            .limit(limit).lean();
 
         const unreadCount = await Notification.countDocuments({ userId, isRead: false });
 
